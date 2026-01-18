@@ -1,0 +1,22 @@
+
+DATA EXPLORATION SUMMARY
+============================================================
+
+Dataset Overview:
+  - Total samples: 3599973
+  - Positive reviews: 1799984 (50.0%)
+  - Negative reviews: 1799989 (50.0%)
+
+Rating Statistics:
+  - Mean: 1.50
+  - Median: 1.00
+  - Min: 1
+  - Max: 2
+
+Review Length (words):
+  - Mean: 37
+  - Median: 33
+  - Min: 1
+  - Max: 183
+
+Vocabulary Size: 2041026

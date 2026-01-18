@@ -1,0 +1,109 @@
+┌────────────────────────────────────────────────────────────────────┐
+│                  17-STEP TEXT CLEANING PIPELINE                    │
+│                    Quick Reference Card                            │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ PREPROCESSING (Steps 1-3) ────────────────────────────────────────┐
+│ 1. Load & validate data structure                                 │
+│ 2. Combine: full_text = title + text                              │
+│ 3. Normalize labels: 1→0 (negative), 2→1 (positive)               │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ TEXT NORMALIZATION (Steps 4-7) ───────────────────────────────────┐
+│ 4. Unicode NFKC: "smart quotes" → "normal quotes"                 │
+│ 5. Remove HTML: <b>text</b> → text                                │
+│ 6. Remove code: printf(...) → <code>                              │
+│ 7. Control chars: \n \r \t → space                                │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ SPECIAL TOKENS (Steps 8-9) ───────────────────────────────────────┐
+│ 8. URLs/Emails:                                                    │
+│    http://... → <url>                                              │
+│    user@mail.com → <email>                                         │
+│                                                                    │
+│ 9. Emoji/Emoticons (⚠️ BEFORE lowercase):                          │
+│    :) :D     → <smile>                                             │
+│    :( :((    → <sad>                                               │
+│    <3        → <heart>                                             │
+│    😂        → <laugh>                                             │
+│    😍        → <love>                                              │
+│    😡        → <angry>                                             │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ CLEANING (Steps 10-12) ───────────────────────────────────────────┐
+│ 10. Lowercase: GREAT → great                                      │
+│ 11. Remove special chars (keep ! ?)                               │
+│ 12. Normalize whitespace: "a   b" → "a b"                         │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ TOKENIZATION (Steps 13-15) ───────────────────────────────────────┐
+│ 13. Tokenize: "don't like" → ["do", "n't", "like"]                │
+│                                                                    │
+│ 14. Remove stopwords BUT KEEP negations: ✅ CRITICAL!              │
+│     Remove: the, is, at, on, and, or, ...                         │
+│     KEEP:   not, no, never, n't, don't, ...                       │
+│                                                                    │
+│ 15. Lemmatize: loved→love, better→good, running→run               │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ POST-PROCESSING (Steps 16-17) ────────────────────────────────────┐
+│ 16. Filter: Remove reviews with < 3 tokens                        │
+│ 17. Statistics: counts, distributions, validation                 │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ USAGE ────────────────────────────────────────────────────────────┐
+│ from data.cleanner import DataCleaner                             │
+│                                                                    │
+│ cleaner = DataCleaner(min_length=3)                               │
+│ df_clean = cleaner.clean_data(                                    │
+│     df,                                                            │
+│     text_column='text',                                            │
+│     title_column='title',                                          │
+│     rating_column='polarity'                                       │
+│ )                                                                  │
+│                                                                    │
+│ # Output columns:                                                 │
+│ # - full_text: combined text                                      │
+│ # - cleaned_text: after 17 steps                                  │
+│ # - sentiment: 0 or 1                                             │
+│ # - sentiment_label: 'negative' or 'positive'                     │
+│ # - token_count: number of tokens                                 │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ EXAMPLES ─────────────────────────────────────────────────────────┐
+│                                                                    │
+│ Input:  "GREAT product!!! :) http://amazon.com"                   │
+│ Output: "great product smile url"                                 │
+│                                                                    │
+│ Input:  "I don't like it at all :("                               │
+│ Output: "dont like sad"                                            │
+│         └─ KEPT negation!                                          │
+│                                                                    │
+│ Input:  "<b>Love</b> it <3"                                       │
+│ Output: "love heart"                                               │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ WHY THIS MATTERS ─────────────────────────────────────────────────┐
+│                                                                    │
+│ ⚠️  CRITICAL for Sentiment Analysis:                               │
+│                                                                    │
+│ ✅ Keeping negations preserves meaning:                            │
+│    "not good" ≠ "good"                                             │
+│    "don't like" ≠ "like"                                           │
+│                                                                    │
+│ ✅ Emoji mapping captures emotion:                                 │
+│    :) → positive signal                                            │
+│    :( → negative signal                                            │
+│                                                                    │
+│ ✅ Token normalization reduces vocabulary:                         │
+│    loved, loves, loving → love                                     │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+┌─ FILES ────────────────────────────────────────────────────────────┐
+│ Implementation:  src/data/cleanner.py                             │
+│ Usage Example:   notebooks/01_eda.ipynb                           │
+│ Documentation:   CLEANING_PIPELINE.md                             │
+│ This Card:       PIPELINE_QUICK_REF.txt                           │
+└────────────────────────────────────────────────────────────────────┘

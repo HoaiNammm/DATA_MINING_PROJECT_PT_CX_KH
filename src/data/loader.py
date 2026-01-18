@@ -29,10 +29,22 @@ class DataLoader:
             Tuple of (train_df, test_df)
         """
         logger.info(f"Loading training data from {self.train_path}")
-        self.train_data = pd.read_csv(self.train_path, nrows=nrows, on_bad_lines='skip')
+        self.train_data = pd.read_csv(
+            self.train_path, 
+            header=None, 
+            names=['rating', 'title', 'review'],
+            nrows=nrows, 
+            on_bad_lines='skip'
+        )
         
         logger.info(f"Loading test data from {self.test_path}")
-        self.test_data = pd.read_csv(self.test_path, nrows=nrows, on_bad_lines='skip')
+        self.test_data = pd.read_csv(
+            self.test_path, 
+            header=None, 
+            names=['rating', 'title', 'review'],
+            nrows=nrows, 
+            on_bad_lines='skip'
+        )
         
         logger.info(f"Train shape: {self.train_data.shape}")
         logger.info(f"Test shape: {self.test_data.shape}")

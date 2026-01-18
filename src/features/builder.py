@@ -53,7 +53,9 @@ class TfidfFeatureBuilder:
     
     def fit_transform(self, texts: pd.Series) -> np.ndarray:
         """Fit and transform texts to TF-IDF features."""
-        return self.vectorizer.fit_transform(texts).toarray()
+        result = self.vectorizer.fit_transform(texts).toarray()
+        self.feature_names = self.vectorizer.get_feature_names_out()
+        return result
     
     def get_feature_names(self) -> np.ndarray:
         """Get feature names."""
