@@ -8,6 +8,7 @@ __pycache__/
 
 # Ignore dataset
 data/raw/
+data/processed/
 # Distribution / packaging
 .Python
 build/
