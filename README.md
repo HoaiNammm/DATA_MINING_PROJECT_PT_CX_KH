@@ -329,74 +329,6 @@ parameters=dict(
 
 ---
 
-### Changing Parameters
-
-Các tham số có thể chỉnh trong `scripts/run_papermill.py`:
-
-#### EDA (01_eda.ipynb)
-```python
-DATA_PATH="data/raw/train.csv"              # Path to training data
-TEST_PATH="data/raw/test.csv"               # Path to test data
-OUTPUT_DIR="outputs"                        # Output directory
-FIGURES_DIR="outputs/figures"               # Figures output directory
-RANDOM_SEED=42                              # Random seed
-SAMPLE_SIZE=50000                           # Sample size (None = full data)
-```
-
-#### Feature Engineering (02_preprocess_feature.ipynb)
-```python
-TRAIN_DATA_PATH="data/processed/train_cleaned.csv"    # Cleaned training data
-TEST_DATA_PATH="data/processed/test_cleaned.csv"      # Cleaned test data
-MAX_FEATURES=1000                           # Max features for TF-IDF
-NGRAM_RANGE=[1, 2]                          # N-gram range
-MIN_DF=2                                    # Minimum document frequency
-MAX_DF=0.90                                 # Maximum document frequency
-PLOT_TFIDF=True                             # Plot TF-IDF results
-PLOT_WORDCLOUD=True                         # Plot wordcloud
-```
-
-#### Association Rules & Clustering (03_mining_or_clustering.ipynb)
-```python
-MIN_SUPPORT=0.02                            # Minimum support
-MIN_CONFIDENCE=0.4                          # Minimum confidence
-MIN_LIFT=1.2                                # Minimum lift
-SUPPORT_RANGE=[0.02, 0.05, 0.08]            # Support values to test
-CONFIDENCE_RANGE=[0.4, 0.6, 0.8]            # Confidence values to test
-SWEEP_ASSOCIATION=True                      # Enable association sweep
-N_CLUSTERS_KMEANS=5                         # Number of K-means clusters
-K_RANGE=[2, 3, 4, 5, 6, 7, 8]               # K values to test
-SWEEP_K=True                                # Enable k sweep
-MIN_CLUSTER_SIZE=50                         # Min cluster size for HDBSCAN
-```
-
-#### Classification (04_modeling.ipynb)
-```python
-TEST_SIZE=0.2                               # Test size ratio
-PLOT_CONFUSION_MATRIX=True                  # Plot confusion matrix
-PLOT_LEARNING_CURVES=True                   # Plot learning curves
-PLOT_ROC_CURVES=True                        # Plot ROC curves
-NB_ALPHAS=[0.1, 0.5, 1.0, 2.0]             # Naive Bayes alpha values
-LR_C_VALUES=[0.01, 0.1, 1.0, 10.0]         # Logistic Regression C values
-SVM_C_VALUES=[0.1, 1.0, 10.0]              # SVM C values
-SWEEP_SAMPLE=20000                          # Sample size for hyperparameter sweep
-```
-
-#### Semi-Supervised Learning (04b_semi_supervised.ipynb)
-```python
-LABEL_PERCENTAGES=[0.1, 0.2, 0.5, 0.8]     # Percentages of labeled data to test
-PLOT_PSEUDO_LABELS=True                     # Plot pseudo labels
-PLOT_LEARNING_CURVES=True                   # Plot learning curves
-```
-
-#### Evaluation & Report (05_evaluation_report.ipynb)
-```python
-RESULTS_DIR="outputs"                       # Results directory
-MODELS_DIR="outputs/models"                 # Models directory
-FIGURES_DIR="outputs/figures"               # Figures directory
-PLOT_FINAL_REPORT=True                      # Generate final report
-```
-
-Hoặc sửa trực tiếp trong `scripts/run_papermill.py` và chạy lại:
 
 ```bash
 python scripts/run_papermill.py
@@ -512,10 +444,11 @@ Papermill chạy tất cả notebooks → sinh ra HTML reports & artifacts
 
 ## Author
 
-**Project Bài Tập Lớn** được thực hiện bởi:
-Đinh Hoài Nam
-Lưu Thế Hưng
-Đỗ Trung Kiên
+**Project Bài Tập Lớn** — Học phần Khai Phá Dữ Liệu được thực hiện bởi:
+
+- Đinh Hoài Nam
+- Lưu Thế Hưng
+- Đỗ Trung Kiên
 ---
 
 ## 📝 Ghi Chú Quan Trọng
