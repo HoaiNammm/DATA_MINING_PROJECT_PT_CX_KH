@@ -2,16 +2,13 @@ import pandas as pd
 import numpy as np
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.linear_model import LogisticRegression
-from sklearn.svm import SVC
+from sklearn.svm import LinearSVC
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     confusion_matrix, classification_report, roc_auc_score
 )
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.utils.data import DataLoader, TensorDataset
 import logging
 from typing import Tuple, Dict, Optional
 
@@ -72,14 +69,17 @@ class LogisticRegressionClassifier:
 
 
 class SVMClassifier:
-    """Support Vector Machine classifier."""
+    """Support Vector Machine classifier (uses LinearSVC for scalability)."""
     
-    def __init__(self, C: float = 1.0, kernel: str = 'rbf', gamma: str = 'scale'):
-        """Initialize SVM."""
+    def __init__(self, C: float = 1.0, kernel: str = 'linear', gamma: str = 'scale'):
+        """Initialize SVM with LinearSVC (scales to millions of samples)."""
         self.C = C
         self.kernel = kernel
         self.gamma = gamma
-        self.model = SVC(C=C, kernel=kernel, gamma=gamma, probability=True)
+        # Use LinearSVC wrapped in CalibratedClassifierCV for probability support
+        # LinearSVC is O(n) vs SVC's O(n²) — essential for large datasets
+        base = LinearSVC(C=C, max_iter=2000)
+        self.model = CalibratedClassifierCV(base, cv=2)  # cv=2 is faster than cv=3
         self.classes = None
     
     def fit(self, X_train: np.ndarray, y_train: np.ndarray) -> 'SVMClassifier':
@@ -96,43 +96,6 @@ class SVMClassifier:
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Get probability predictions."""
         return self.model.predict_proba(X)
-
-
-class LSTMClassifier(nn.Module):
-    """LSTM classifier for sentiment analysis."""
-    
-    def __init__(self, input_dim: int, embedding_dim: int = 100, hidden_dim: int = 128,
-                 num_layers: int = 2, dropout: float = 0.3, output_dim: int = 2):
-        """
-        Initialize LSTM.
-        
-        Args:
-            input_dim: Vocabulary size
-            embedding_dim: Embedding dimension
-            hidden_dim: Hidden dimension
-            num_layers: Number of LSTM layers
-            dropout: Dropout rate
-            output_dim: Output dimension (number of classes)
-        """
-        super(LSTMClassifier, self).__init__()
-        
-        self.embedding = nn.Embedding(input_dim, embedding_dim)
-        self.lstm = nn.LSTM(
-            embedding_dim,
-            hidden_dim,
-            num_layers=num_layers,
-            dropout=dropout if num_layers > 1 else 0,
-            batch_first=True
-        )
-        self.fc = nn.Linear(hidden_dim, output_dim)
-        self.dropout = nn.Dropout(dropout)
-    
-    def forward(self, x):
-        """Forward pass."""
-        embedded = self.dropout(self.embedding(x))
-        lstm_out, (hidden, cell) = self.lstm(embedded)
-        output = self.fc(hidden[-1])
-        return output
 
 
 class SentimentClassifier:
@@ -154,8 +117,6 @@ class SentimentClassifier:
             self.model = LogisticRegressionClassifier(**kwargs)
         elif model_type == 'svm':
             self.model = SVMClassifier(**kwargs)
-        elif model_type == 'lstm':
-            self.model = None  # Will be initialized separately
         else:
             raise ValueError(f"Unknown model type: {model_type}")
         
@@ -163,19 +124,16 @@ class SentimentClassifier:
     
     def fit(self, X_train: np.ndarray, y_train: np.ndarray) -> 'SentimentClassifier':
         """Fit the model."""
-        if self.model_type != 'lstm':
-            self.model.fit(X_train, y_train)
+        self.model.fit(X_train, y_train)
         return self
     
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Make predictions."""
-        if self.model_type != 'lstm':
-            return self.model.predict(X)
+        return self.model.predict(X)
     
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Get probability predictions."""
-        if self.model_type != 'lstm':
-            return self.model.predict_proba(X)
+        return self.model.predict_proba(X)
 
 
 class ClassificationEvaluator:

@@ -1,10 +1,9 @@
 import pandas as pd
 import numpy as np
-from sklearn.linear_model import Ridge, LinearRegression
+from sklearn.linear_model import Ridge
 from sklearn.svm import SVR
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-import xgboost as xgb
 import logging
 from typing import Tuple, Dict, Optional
 
@@ -13,14 +12,14 @@ logger = logging.getLogger(__name__)
 
 
 class BaselineRegressor:
-    """Baseline regressors (Ridge, Linear)."""
+    """Baseline regressor (Ridge)."""
     
     def __init__(self, method: str = 'ridge', **kwargs):
         """
         Initialize baseline regressor.
         
         Args:
-            method: 'ridge' or 'linear'
+            method: 'ridge'
             **kwargs: Arguments for the regressor
         """
         self.method = method
@@ -28,8 +27,6 @@ class BaselineRegressor:
         if method == 'ridge':
             alpha = kwargs.get('alpha', 1.0)
             self.model = Ridge(alpha=alpha)
-        elif method == 'linear':
-            self.model = LinearRegression()
         else:
             raise ValueError(f"Unknown method: {method}")
     
@@ -45,14 +42,14 @@ class BaselineRegressor:
 
 
 class AdvancedRegressor:
-    """Advanced regressors (SVR, XGBoost)."""
+    """Advanced regressor (SVR)."""
     
     def __init__(self, method: str = 'svr', **kwargs):
         """
         Initialize advanced regressor.
         
         Args:
-            method: 'svr' or 'xgb'
+            method: 'svr'
             **kwargs: Arguments for the regressor
         """
         self.method = method
@@ -63,18 +60,6 @@ class AdvancedRegressor:
             epsilon = kwargs.get('epsilon', 0.1)
             gamma = kwargs.get('gamma', 'scale')
             self.model = SVR(kernel=kernel, C=C, epsilon=epsilon, gamma=gamma)
-        elif method == 'xgb':
-            n_estimators = kwargs.get('n_estimators', 100)
-            learning_rate = kwargs.get('learning_rate', 0.1)
-            max_depth = kwargs.get('max_depth', 5)
-            random_state = kwargs.get('random_state', 42)
-            self.model = xgb.XGBRegressor(
-                n_estimators=n_estimators,
-                learning_rate=learning_rate,
-                max_depth=max_depth,
-                random_state=random_state,
-                verbosity=0
-            )
         else:
             raise ValueError(f"Unknown method: {method}")
     
@@ -89,9 +74,7 @@ class AdvancedRegressor:
         return self.model.predict(X)
     
     def get_feature_importance(self) -> np.ndarray:
-        """Get feature importance (for XGBoost)."""
-        if self.method == 'xgb' and hasattr(self.model, 'feature_importances_'):
-            return self.model.feature_importances_
+        """Get feature importance when available."""
         return None
 
 
@@ -107,7 +90,7 @@ class RatingRegressor:
             **kwargs: Method-specific arguments
         """
         self.method = method
-        self.is_advanced = method in ['svr', 'xgb']
+        self.is_advanced = method in ['svr']
         
         if self.is_advanced:
             self.model = AdvancedRegressor(method=method, **kwargs)
@@ -200,7 +183,7 @@ class RegressionPipeline:
         """Train baseline models."""
         logger.info("Training baseline models...")
         
-        baseline_methods = ['ridge', 'linear']
+        baseline_methods = ['ridge']
         for method in baseline_methods:
             logger.info(f"  Training {method}...")
             model = RatingRegressor(method=method)
@@ -219,8 +202,7 @@ class RegressionPipeline:
         logger.info("Training advanced models...")
         
         advanced_methods = {
-            'svr': {'kernel': 'rbf', 'C': 100, 'epsilon': 0.1},
-            'xgb': {'n_estimators': 100, 'learning_rate': 0.1, 'max_depth': 5}
+            'svr': {'kernel': 'rbf', 'C': 100, 'epsilon': 0.1}
         }
         
         for method, kwargs in advanced_methods.items():

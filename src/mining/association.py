@@ -8,12 +8,15 @@ import logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+RULE_COLUMNS = ['antecedents', 'consequents', 'support', 'confidence', 'lift']
+
 
 class AssociationRuleMiner:
     """Mine association rules using Apriori algorithm."""
     
     def __init__(self, min_support: float = 0.05, min_confidence: float = 0.6,
-                 metric: str = 'lift', min_lift: float = 1.2, max_len: int = 3):
+                 metric: str = 'lift', min_lift: float = 1.2, max_len: int = 3,
+                 max_vocab: int = 500, sample_size: int = 50000):
         """
         Initialize association rule miner.
         
@@ -23,23 +26,34 @@ class AssociationRuleMiner:
             metric: Metric for rule evaluation ('lift', 'confidence', etc.)
             min_lift: Minimum lift threshold
             max_len: Maximum itemset length
+            max_vocab: Maximum vocabulary size (top-N most frequent words)
+            sample_size: Max reviews to use (prevents OOM on large datasets)
         """
         self.min_support = min_support
         self.min_confidence = min_confidence
         self.metric = metric
         self.min_lift = min_lift
         self.max_len = max_len
+        self.max_vocab = max_vocab
+        self.sample_size = sample_size
         self.frequent_itemsets = None
         self.rules = None
         self.positive_rules = None
         self.negative_rules = None
     
     def _prepare_transactions(self, texts: List[str]) -> List[List[str]]:
-        """Convert texts to transactions (list of words)."""
-        transactions = []
+        """Convert texts to transactions, limiting to top-vocab words."""
+        from collections import Counter
+        # Count all word frequencies
+        all_words: Counter = Counter()
+        raw = []
         for text in texts:
-            words = text.split()
-            transactions.append(words)
+            words = str(text).split()
+            raw.append(words)
+            all_words.update(words)
+        # Keep only top-N words to keep matrix tractable
+        top_words = set(w for w, _ in all_words.most_common(self.max_vocab))
+        transactions = [[w for w in words if w in top_words] for words in raw]
         return transactions
     
     def fit(self, texts: List[str], min_items: int = 2):
@@ -50,18 +64,24 @@ class AssociationRuleMiner:
             texts: List of text documents
             min_items: Minimum items per transaction
         """
+        import random
+        # Sample to avoid OOM on large datasets
+        if len(texts) > self.sample_size:
+            logger.info(f"Sampling {self.sample_size} from {len(texts)} reviews...")
+            texts = random.sample(list(texts), self.sample_size)
+
         logger.info("Preparing transactions...")
         transactions = self._prepare_transactions(texts)
         
         # Remove transactions that are too small
         transactions = [t for t in transactions if len(t) >= min_items]
         
-        logger.info(f"Total transactions: {len(transactions)}")
+        logger.info(f"Total transactions: {len(transactions)}, vocab capped at {self.max_vocab}")
         
-        # Create binary encoded dataframe
+        # Create binary encoded dataframe (sparse to reduce memory)
         te = TransactionEncoder()
-        te_ary = te.fit(transactions).transform(transactions)
-        df = pd.DataFrame(te_ary, columns=te.columns_)
+        te_ary = te.fit(transactions).transform(transactions, sparse=True)
+        df = pd.DataFrame.sparse.from_spmatrix(te_ary, columns=te.columns_)
         
         logger.info(f"Vocabulary size: {len(df.columns)}")
         
@@ -100,12 +120,16 @@ class AssociationRuleMiner:
         """Get top n rules sorted by lift."""
         if self.rules is not None and len(self.rules) > 0:
             return self.rules.head(n)
-        return pd.DataFrame()
+        if self.rules is not None:
+            return self.rules.head(0)
+        return pd.DataFrame(columns=RULE_COLUMNS)
     
     def get_rules_for_antecedent(self, antecedent: str) -> pd.DataFrame:
         """Get rules where antecedent contains specific word."""
         if self.rules is None or len(self.rules) == 0:
-            return pd.DataFrame()
+            if self.rules is not None:
+                return self.rules.head(0)
+            return pd.DataFrame(columns=RULE_COLUMNS)
         
         mask = self.rules['antecedents'].apply(lambda x: antecedent in x)
         return self.rules[mask].sort_values(by='lift', ascending=False)
@@ -115,12 +139,15 @@ class SentimentAssociationAnalyzer:
     """Analyze association rules separately for positive and negative reviews."""
     
     def __init__(self, min_support: float = 0.05, min_confidence: float = 0.6,
-                 min_lift: float = 1.2, sentiment_threshold: float = 3.0):
+                 min_lift: float = 1.2, sentiment_threshold: float = 3.0,
+                 max_vocab: int = 500, sample_size: int = 50000):
         """Initialize sentiment-aware association analyzer."""
         self.min_support = min_support
         self.min_confidence = min_confidence
         self.min_lift = min_lift
         self.sentiment_threshold = sentiment_threshold
+        self.max_vocab = max_vocab
+        self.sample_size = sample_size
         self.positive_miner = None
         self.negative_miner = None
     
@@ -147,7 +174,9 @@ class SentimentAssociationAnalyzer:
             self.positive_miner = AssociationRuleMiner(
                 min_support=self.min_support,
                 min_confidence=self.min_confidence,
-                min_lift=self.min_lift
+                min_lift=self.min_lift,
+                max_vocab=self.max_vocab,
+                sample_size=self.sample_size,
             )
             self.positive_miner.fit(positive_texts)
         
@@ -156,7 +185,9 @@ class SentimentAssociationAnalyzer:
             self.negative_miner = AssociationRuleMiner(
                 min_support=self.min_support,
                 min_confidence=self.min_confidence,
-                min_lift=self.min_lift
+                min_lift=self.min_lift,
+                max_vocab=self.max_vocab,
+                sample_size=self.sample_size,
             )
             self.negative_miner.fit(negative_texts)
         
@@ -166,13 +197,13 @@ class SentimentAssociationAnalyzer:
         """Get top rules from positive reviews."""
         if self.positive_miner is not None:
             return self.positive_miner.get_top_rules(n)
-        return pd.DataFrame()
+        return pd.DataFrame(columns=RULE_COLUMNS)
     
     def get_negative_rules(self, n: int = 10) -> pd.DataFrame:
         """Get top rules from negative reviews."""
         if self.negative_miner is not None:
             return self.negative_miner.get_top_rules(n)
-        return pd.DataFrame()
+        return pd.DataFrame(columns=RULE_COLUMNS)
     
     def get_contrasting_rules(self) -> Dict[str, pd.DataFrame]:
         """

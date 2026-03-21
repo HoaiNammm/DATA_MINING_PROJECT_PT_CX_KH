@@ -32,11 +32,19 @@ class SemiSupervisedLearning:
             base_estimator = LogisticRegression(max_iter=1000)
             threshold = kwargs.get('threshold', 0.8)
             max_iter = kwargs.get('max_iter', 20)
-            self.model = SelfTrainingClassifier(
-                base_estimator=base_estimator,
-                threshold=threshold,
-                max_iter=max_iter
-            )
+            # sklearn 1.2+ renamed base_estimator → estimator
+            try:
+                self.model = SelfTrainingClassifier(
+                    estimator=base_estimator,
+                    threshold=threshold,
+                    max_iter=max_iter
+                )
+            except TypeError:
+                self.model = SelfTrainingClassifier(
+                    base_estimator=base_estimator,
+                    threshold=threshold,
+                    max_iter=max_iter
+                )
         else:
             raise ValueError(f"Unknown method: {method}")
         
@@ -135,7 +143,8 @@ class LearningCurveAnalyzer:
     def learning_curve_analysis(X: np.ndarray, y: np.ndarray,
                                 label_fractions: List[float],
                                 base_estimator=None,
-                                random_state: int = 42) -> Dict:
+                                random_state: int = 42,
+                                max_samples: int = 50000) -> Dict:
         """
         Analyze learning curve with varying label percentages.
         
@@ -145,6 +154,7 @@ class LearningCurveAnalyzer:
             label_fractions: List of label fractions to test
             base_estimator: Base classifier
             random_state: Random state
+            max_samples: Max samples to use (prevents OOM on large datasets)
             
         Returns:
             Dictionary with learning curve results
@@ -152,6 +162,13 @@ class LearningCurveAnalyzer:
         if base_estimator is None:
             base_estimator = LogisticRegression(max_iter=1000, random_state=random_state)
         
+        # Subsample to avoid OOM / excessive compute on large datasets
+        if len(y) > max_samples:
+            logger.info(f"Subsampling from {len(y)} to {max_samples} for learning curve analysis...")
+            rng = np.random.RandomState(random_state)
+            idx = rng.choice(len(y), max_samples, replace=False)
+            X, y = X[idx], y[idx]
+
         results = {
             'label_fractions': label_fractions,
             'train_scores': [],
@@ -204,7 +221,7 @@ class SemiSupervisedPipeline:
     """Complete semi-supervised learning pipeline."""
     
     def __init__(self, method: str = 'label_spreading', label_fraction: float = 0.1,
-                 random_state: int = 42):
+                 random_state: int = 42, max_samples: int = 10000):
         """
         Initialize pipeline.
         
@@ -212,14 +229,17 @@ class SemiSupervisedPipeline:
             method: Semi-supervised method
             label_fraction: Fraction of data to label
             random_state: Random state
+            max_samples: Max samples to use (LabelSpreading is O(n²), cap to prevent OOM)
         """
         self.method = method
         self.label_fraction = label_fraction
         self.random_state = random_state
+        self.max_samples = max_samples
         self.ssl_model = None
         self.X_train = None
         self.y_partial = None
         self.original_labels = None
+        self.subsample_idx = None  # indices used if subsampling was applied
     
     def create_partial_labels(self, y_full: np.ndarray) -> np.ndarray:
         """
@@ -249,6 +269,16 @@ class SemiSupervisedPipeline:
             X: Feature matrix
             y: Full labels
         """
+        # Subsample to avoid OOM (LabelSpreading builds n×n kernel matrix)
+        if len(y) > self.max_samples:
+            logger.info(f"Subsampling from {len(y)} to {self.max_samples} for semi-supervised fitting...")
+            rng = np.random.RandomState(self.random_state)
+            self.subsample_idx = rng.choice(len(y), self.max_samples, replace=False)
+            X = X[self.subsample_idx]
+            y = y[self.subsample_idx]
+        else:
+            self.subsample_idx = np.arange(len(y))
+
         self.X_train = X
         self.original_labels = y.copy()
         
